@@ -17,10 +17,10 @@ RUN echo "Building for architecture $TARGETARCH"
 
 # Install chromium-headless-shell (Debian's build of the "old" headless Chromium, amd64 and arm64,
 # security updates with the rest of the distribution) and fonts to support major charsets
-# (Chinese, Japanese, Arabic, Hebrew, Thai and a few others)
+# (Chinese, Japanese, Arabic, Hebrew, Thai and a few others), Arial/Times/Courier metrics and emojis
 RUN apt-get update && \
     apt-get upgrade -y && \
-    apt-get install -y chromium-headless-shell gifsicle wget ca-certificates fonts-ipafont-gothic fonts-wqy-zenhei fonts-thai-tlwg fonts-khmeros fonts-kacst-one fonts-freefont-ttf dbus dbus-x11 --no-install-recommends && \
+    apt-get install -y chromium-headless-shell gifsicle wget ca-certificates fonts-ipafont-gothic fonts-wqy-zenhei fonts-thai-tlwg fonts-khmeros fonts-kacst-one fonts-freefont-ttf fonts-liberation fonts-noto-color-emoji dbus dbus-x11 --no-install-recommends && \
     service dbus start
 
 ENV DBUS_SESSION_BUS_ADDRESS=autolaunch:
