@@ -37,6 +37,12 @@ export const stop = async () => {
   if (_browser) await _browser.close()
 }
 
+// the health check of the browser: connected and answering its protocol
+export const checkBrowser = async () => {
+  if (!_browser?.connected) throw new Error('browser is not connected')
+  await _browser.version()
+}
+
 const debugPage = (page: Page) => {
   page.on('console', async msg => {
     try {
