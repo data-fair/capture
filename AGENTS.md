@@ -2,7 +2,8 @@
 
 ## Project overview
 
-Capture renders Web pages with puppeteer (chrome-headless-shell) and returns screenshots (png, jpg,
+Capture is the page rendering service of Data Fair, the open source data platform developed by Koumoul.
+It renders Web pages with puppeteer (chrome-headless-shell) and returns screenshots (png, jpg,
 animated gif through gifsicle) or prints (pdf, html). API routes in `api/routers/capture.ts`,
 browser and capture slots in `api/utils/page.ts` (one fresh incognito context per capture), config
 in `config/` (types generated in `config/type/` by `npm run build-types`).
