@@ -17,7 +17,7 @@ const origin = `http://localhost:${config.port}`
 const ax = axios.create({ baseURL: `${origin}/api/v1/`, validateStatus: () => true })
 const key = 'inspect'
 const inspect = (path: string, params: Record<string, any> = {}, headers: Record<string, string> = { 'x-secret-key': key }) =>
-  ax.get('inspect', { params: { target: origin + path, ...params }, headers })
+  ax.get('inspect', { params: { target: origin + path, ...params }, paramsSerializer: { indexes: null }, headers })
 
 describe('inspect', () => {
   before(async function () {
@@ -159,6 +159,18 @@ describe('inspect', () => {
     assert.equal(res.status, 200)
     assert.deepEqual(res.data.report.declaredErrors, [])
     assert.deepEqual(res.data.report.failedRequests.map((f: any) => [f.method, f.path, f.status]), [['POST', '/test/app/error', 404]])
+  })
+
+  it('reports the errors of the embedded applications apart, with their url', async () => {
+    const page = '/test/resources/test-embedded-error.html'
+    const res = await inspect(page, { declaredErrorUrl: origin + '/test/dashboard/error', embeddedErrorUrl: [origin + '/test/other/error', origin + '/test/app/error'] })
+    assert.equal(res.status, 200)
+    assert.deepEqual(res.data.report.declaredErrors, [])
+    assert.deepEqual(res.data.report.embeddedErrors, [{ url: origin + '/test/app/error', message: 'dataset column "missing" not found' }])
+    assert.deepEqual(res.data.report.failedRequests, [])
+    assert.equal(res.data.report.verdict, 'errors')
+    assert.match(res.data.text, /### Errors declared by embedded applications\n- .*\/test\/app\/error: dataset column "missing" not found\n/)
+    assert.equal((await inspect(page, { embeddedErrorUrl: 'http://example.com/error' })).status, 400)
   })
 
   it('refuses a declaredErrorUrl on another host', async () => {

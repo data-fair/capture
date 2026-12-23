@@ -262,6 +262,12 @@ router.get('/inspect', async (req, res) => {
     if (typeof declaredErrorUrl !== 'string' || !URL.canParse(declaredErrorUrl)) throw httpError(400, 'invalid declaredErrorUrl')
     if (!pageUtils.isSameHost(declaredErrorUrl, target)) throw httpError(400, 'declaredErrorUrl must be on the host of target')
   }
+  // the same for the applications embedded in the page, a repeatable parameter
+  const embeddedErrorUrls = req.query.embeddedErrorUrl === undefined ? [] : [req.query.embeddedErrorUrl].flat()
+  for (const url of embeddedErrorUrls) {
+    if (typeof url !== 'string' || !URL.canParse(url)) throw httpError(400, 'invalid embeddedErrorUrl')
+    if (!pageUtils.isSameHost(url, target)) throw httpError(400, 'embeddedErrorUrl must be on the host of target')
+  }
 
   const cookies = Object.keys(req.cookies ?? {}).map(name => ({ name, value: req.cookies[name], url: target })) as any
   const timer = createTimer(req.originalUrl, 'inspect')
@@ -296,7 +302,9 @@ router.get('/inspect', async (req, res) => {
       {
         onPage: page => { collector = createReportCollector(page, target) },
         declaredErrorUrl,
-        onDeclaredError: body => collector?.declareError(body)
+        onDeclaredError: body => collector?.declareError(body),
+        embeddedErrorUrls: embeddedErrorUrls as string[],
+        onEmbeddedError: (url, body) => collector?.declareEmbeddedError(url, body)
       },
       signal
     )
