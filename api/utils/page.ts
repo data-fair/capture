@@ -82,7 +82,10 @@ export type InspectOptions = {
   // POST requests to this URL (query ignored) are answered by capture itself and never reach the
   // server, their body is handed to onDeclaredError: this is how an application declares an error
   declaredErrorUrl?: string,
-  onDeclaredError?: (body: string | undefined) => void
+  onDeclaredError?: (body: string | undefined) => void,
+  // the same for the applications the page embeds, each with its own URL
+  embeddedErrorUrls?: string[],
+  onEmbeddedError?: (url: string, body: string | undefined) => void
 }
 
 const withoutQuery = (url: string) => {
@@ -114,14 +117,18 @@ async function openInPage (
   if (cookies) await page.browserContext().setCookie(...cookies)
   if (viewport) await page.setViewport(viewport)
   const declaredErrorUrl = inspect?.declaredErrorUrl && withoutQuery(inspect.declaredErrorUrl)
-  if (reportFrames && (config.onlySameHost || declaredErrorUrl)) {
+  const embeddedErrorUrls = new Map(inspect?.embeddedErrorUrls?.map(url => [withoutQuery(url), url]))
+  if (reportFrames && (config.onlySameHost || declaredErrorUrl || embeddedErrorUrls.size)) {
     // cross-host frames are reported by the collector, but their content must not be loaded
     await page.setRequestInterception(true)
     page.on('request', request => {
       if (request.isInterceptResolutionHandled()) return
-      if (declaredErrorUrl && request.method() === 'POST' && URL.canParse(request.url()) && withoutQuery(request.url()) === declaredErrorUrl) {
+      const postUrl = request.method() === 'POST' && URL.canParse(request.url()) ? withoutQuery(request.url()) : undefined
+      const embeddedErrorUrl = postUrl && embeddedErrorUrls.get(postUrl)
+      if (postUrl && (postUrl === declaredErrorUrl || embeddedErrorUrl)) {
         // a render must not write anything, the declared error is only reported
-        inspect?.onDeclaredError?.(request.postData())
+        if (postUrl === declaredErrorUrl) inspect?.onDeclaredError?.(request.postData())
+        else if (embeddedErrorUrl) inspect?.onEmbeddedError?.(embeddedErrorUrl, request.postData())
         request.respond({ status: 204 }).catch(() => {})
       } else if (config.onlySameHost && request.isNavigationRequest() && request.frame() !== page.mainFrame() && !isSameHost(request.url(), target)) {
         request.abort('blockedbyclient').catch(() => {})

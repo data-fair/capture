@@ -29,6 +29,10 @@ export const reportText = (report: RenderReport): string => {
     details.push('### Declared errors')
     for (const message of report.declaredErrors) details.push(`- ${message}`)
   }
+  if (report.embeddedErrors.length) {
+    details.push('### Errors declared by embedded applications')
+    for (const { url, message } of report.embeddedErrors) details.push(`- ${url}: ${message}`)
+  }
   if (report.consoleErrors.length || report.pageErrors.length) {
     details.push('### Console')
     for (const entry of report.consoleErrors) {

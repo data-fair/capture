@@ -7,6 +7,8 @@ export type Ready = 'triggered' | 'idle' | 'timeout'
 export type Verdict = 'ok' | 'errors' | 'timeout' | 'unauthenticated'
 export type ConsoleEntry = { text: string, url?: string, line?: number }
 export type FailedRequest = { method: string, url: string, path: string, status?: number, statusText?: string, errorText?: string, body?: string }
+export type EmbeddedError = { url: string, message: string }
+
 export type RenderReport = {
   url: string,
   finalUrl: string,
@@ -21,6 +23,7 @@ export type RenderReport = {
   failedRequests: FailedRequest[],
   blockedFrames: string[],
   declaredErrors: string[],
+  embeddedErrors: EmbeddedError[],
   snapshot: string,
   verdict: Verdict
 }
@@ -62,9 +65,10 @@ export const createReportCollector = (page: Page, target: string) => {
   let status: number | undefined
   let statusText: string | undefined
   const declaredErrors: string[] = []
+  const embeddedErrors: EmbeddedError[] = []
 
   // the page itself says it is broken, cf InspectOptions.declaredErrorUrl
-  const declareError = (body: string | undefined) => {
+  const errorMessage = (body: string | undefined) => {
     let message = body ?? ''
     try {
       const parsed = JSON.parse(message)
@@ -72,8 +76,11 @@ export const createReportCollector = (page: Page, target: string) => {
     } catch (err) {
       // not JSON, the raw body is the message
     }
-    declaredErrors.push(message.trim() || '(no message)')
+    return message.trim() || '(no message)'
   }
+  const declareError = (body: string | undefined) => { declaredErrors.push(errorMessage(body)) }
+  // an application embedded by the page says it is broken, cf InspectOptions.embeddedErrorUrls
+  const declareEmbeddedError = (url: string, body: string | undefined) => { embeddedErrors.push({ url, message: errorMessage(body) }) }
 
   const sameOrigin = (url: string) => parseOrigin(url) === targetOrigin
 
@@ -149,7 +156,7 @@ export const createReportCollector = (page: Page, target: string) => {
     let verdict: Verdict
     if (new URL(finalUrl, target).pathname.startsWith('/simple-directory/login')) verdict = 'unauthenticated'
     else if (ready === 'timeout') verdict = 'timeout'
-    else if (movedAway || declaredErrors.length || consoleErrors.length || pageErrors.length || failedRequests.length || blockedFrames.length || (status !== undefined && status >= 400)) verdict = 'errors'
+    else if (movedAway || declaredErrors.length || embeddedErrors.length || consoleErrors.length || pageErrors.length || failedRequests.length || blockedFrames.length || (status !== undefined && status >= 400)) verdict = 'errors'
     else verdict = 'ok'
 
     return {
@@ -166,10 +173,11 @@ export const createReportCollector = (page: Page, target: string) => {
       failedRequests: failedRequests.slice(0, MAX_ENTRIES).map(f => ({ ...f, url: cut(f.url), path: cut(f.path), ...(f.errorText ? { errorText: cut(f.errorText) } : {}) })),
       blockedFrames: blockedFrames.slice(0, MAX_ENTRIES),
       declaredErrors: declaredErrors.slice(0, MAX_ENTRIES).map(e => cut(e)),
+      embeddedErrors: embeddedErrors.slice(0, MAX_ENTRIES).map(e => ({ url: e.url, message: cut(e.message) })),
       snapshot,
       verdict
     }
   }
 
-  return { finish, declareError }
+  return { finish, declareError, declareEmbeddedError }
 }
