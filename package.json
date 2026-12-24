@@ -67,7 +67,7 @@
     "@types/get-pixels": "^3.3.4",
     "@types/gif-encoder": "^0.7.4",
     "@types/node": "^24.19.2",
-    "axios": "^1.21.0",
+    "axios": "^1.23.0",
     "eslint": "^10.14.0",
     "husky": "^9.1.7",
     "neostandard": "^0.14.1",
